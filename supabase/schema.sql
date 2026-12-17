@@ -35,23 +35,23 @@ alter table public.entries enable row level security;
 drop policy if exists "Users can read their own entries" on public.entries;
 create policy "Users can read their own entries"
   on public.entries for select to authenticated
-  using (auth.uid() = user_id);
+  using (auth.uid() = user_id and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com');
 
 drop policy if exists "Users can create their own entries" on public.entries;
 create policy "Users can create their own entries"
   on public.entries for insert to authenticated
-  with check (auth.uid() = user_id);
+  with check (auth.uid() = user_id and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com');
 
 drop policy if exists "Users can update their own entries" on public.entries;
 create policy "Users can update their own entries"
   on public.entries for update to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using (auth.uid() = user_id and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com')
+  with check (auth.uid() = user_id and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com');
 
 drop policy if exists "Users can delete their own entries" on public.entries;
 create policy "Users can delete their own entries"
   on public.entries for delete to authenticated
-  using (auth.uid() = user_id);
+  using (auth.uid() = user_id and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com');
 
 -- Bucket privado para evidencias. No se generan URLs públicas.
 insert into storage.buckets (id, name, public, file_size_limit)
@@ -63,7 +63,7 @@ create policy "Users can read their own evidence"
   on storage.objects for select to authenticated
   using (
     bucket_id = 'evidence'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = auth.uid()::text and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com'
   );
 
 drop policy if exists "Users can upload their own evidence" on storage.objects;
@@ -71,7 +71,7 @@ create policy "Users can upload their own evidence"
   on storage.objects for insert to authenticated
   with check (
     bucket_id = 'evidence'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = auth.uid()::text and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com'
   );
 
 drop policy if exists "Users can update their own evidence" on storage.objects;
@@ -79,11 +79,11 @@ create policy "Users can update their own evidence"
   on storage.objects for update to authenticated
   using (
     bucket_id = 'evidence'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = auth.uid()::text and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com'
   )
   with check (
     bucket_id = 'evidence'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = auth.uid()::text and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com'
   );
 
 drop policy if exists "Users can delete their own evidence" on storage.objects;
@@ -91,5 +91,5 @@ create policy "Users can delete their own evidence"
   on storage.objects for delete to authenticated
   using (
     bucket_id = 'evidence'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = auth.uid()::text and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com'
   );
