@@ -200,8 +200,13 @@ function startRealtimeSync() {
       state.realtimeReloadTimer = setTimeout(() => loadCloudRecords(), 250);
     })
     .subscribe((status) => {
-      if (status === "SUBSCRIBED") $("footerMessage").textContent = "Sincronización en tiempo real activa.";
-      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") $("footerMessage").textContent = "Sincronización en pausa; se reintentará automáticamente.";
+      if (status === "SUBSCRIBED") {
+        $("syncState").innerHTML = "<i></i> NUBE · EN VIVO";
+        $("footerMessage").textContent = "Sincronización en tiempo real activa.";
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        $("syncState").innerHTML = "<i></i> NUBE · RECONECTANDO";
+        $("footerMessage").textContent = "Sincronización en pausa; se reintentará automáticamente.";
+      }
     });
 }
 async function persistRecord(record) {
