@@ -108,3 +108,107 @@ begin
     execute 'alter publication supabase_realtime add table public.entries';
   end if;
 end $$;
+
+ 
+-- Puente privado entre la bandeja de ChatGPT y la bitácora principal.
+-- Solo el usuario autorizado puede ejecutar la sincronización inicial.
+create or replace function public.sync_chat_activity_inbox()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  v_inserted integer := 0;
+begin
+  if v_user_id is null or v_email <> 'nicolasintegra19@gmail.com' then
+    raise exception 'Not authorized to sync this workspace';
+  end if;
+
+  insert into public.entries (
+    id, user_id, date, type, title, description, project,
+    start_time, end_time, status, priority, impact, next_step, link,
+    attachments, created_at, updated_at
+  )
+  select
+    i.id, v_user_id, i.activity_date,
+    case when lower(coalesce(i.status, '')) like '%pend%' then 'objetivo' else 'actividad' end,
+    i.title, coalesce(i.description, ''), coalesce(i.category, ''),
+    case when i.title = 'Reunión estratégica de redes sociales' then '10:30' else null end,
+    case when i.title = 'Reunión estratégica de redes sociales' then '12:30' else null end,
+    case
+      when lower(coalesce(i.status, '')) like '%complet%' then 'completada'
+      when lower(coalesce(i.status, '')) like '%pend%' then 'pendiente'
+      else 'en_curso'
+    end,
+    case when lower(coalesce(i.status, '')) like '%pend%' then 'alta' else 'media' end,
+    null, '', '', '[]'::jsonb, coalesce(i.created_at, now()), coalesce(i.created_at, now())
+  from private.chat_activity_inbox i
+  where i.source = 'ChatGPT - confirmado por usuario'
+  on conflict (id) do nothing;
+
+  get diagnostics v_inserted = row_count;
+  return v_inserted;
+end;
+$$;
+
+revoke all on function public.sync_chat_activity_inbox() from public, anon;
+grant execute on function public.sync_chat_activity_inbox() to authenticated;
+
+-- Cuando ChatGPT agrega una actividad confirmada, se refleja en entries.
+create or replace function private.mirror_chat_activity_to_entries()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user_id uuid;
+begin
+  if coalesce(new.source, '') <> 'ChatGPT - confirmado por usuario' then
+    return new;
+  end if;
+
+  select u.id into v_user_id
+  from auth.users u
+  where lower(u.email) = 'nicolasintegra19@gmail.com'
+  limit 1;
+
+  if v_user_id is null then
+    return new;
+  end if;
+
+  insert into public.entries (
+    id, user_id, date, type, title, description, project,
+    start_time, end_time, status, priority, impact, next_step, link,
+    attachments, created_at, updated_at
+  )
+  values (
+    new.id, v_user_id, new.activity_date,
+    case when lower(coalesce(new.status, '')) like '%pend%' then 'objetivo' else 'actividad' end,
+    new.title, coalesce(new.description, ''), coalesce(new.category, ''),
+    case when new.title = 'Reunión estratégica de redes sociales' then '10:30' else null end,
+    case when new.title = 'Reunión estratégica de redes sociales' then '12:30' else null end,
+    case
+      when lower(coalesce(new.status, '')) like '%complet%' then 'completada'
+      when lower(coalesce(new.status, '')) like '%pend%' then 'pendiente'
+      else 'en_curso'
+    end,
+    case when lower(coalesce(new.status, '')) like '%pend%' then 'alta' else 'media' end,
+    null, '', '', '[]'::jsonb, coalesce(new.created_at, now()), coalesce(new.created_at, now())
+  )
+  on conflict (id) do nothing;
+
+  return new;
+end;
+$$;
+
+revoke all on function private.mirror_chat_activity_to_entries() from public, anon, authenticated;
+
+drop trigger if exists mirror_chat_activity_to_entries on private.chat_activity_inbox;
+create trigger mirror_chat_activity_to_entries
+after insert or update on private.chat_activity_inbox
+for each row
+execute function private.mirror_chat_activity_to_entries();
