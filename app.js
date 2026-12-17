@@ -456,11 +456,15 @@ function switchView(viewId) {
 }
 
 function setStorageStatus(cloud) {
-  const badge = $("syncState"); badge.classList.toggle("cloud", cloud); badge.classList.toggle("local", !cloud);
-  badge.innerHTML = cloud ? "<i></i> NUBE PRIVADA" : "<i></i> MODO LOCAL";
-  $("storageModeLabel").textContent = cloud ? "Nube privada conectada" : "Modo local · este navegador";
-  $("accountStatus").textContent = cloud ? "Sesión protegida" : "Sin cuenta conectada";
-  $("accountDetail").textContent = cloud ? state.currentUser?.email || "Cuenta autenticada" : "Los registros están guardados en este navegador, sin sincronización entre dispositivos.";
+  const locked = state.cloudConfigured && !cloud;
+  const badge = $("syncState");
+  badge.classList.toggle("cloud", cloud);
+  badge.classList.toggle("local", !cloud && !locked);
+  badge.classList.toggle("pending", locked);
+  badge.innerHTML = cloud ? "<i></i> NUBE PRIVADA" : locked ? "<i></i> ACCESO PENDIENTE" : "<i></i> MODO LOCAL";
+  $("storageModeLabel").textContent = cloud ? "Nube privada conectada" : locked ? "Nube configurada · falta iniciar sesión" : "Modo local · este navegador";
+  $("accountStatus").textContent = cloud ? "Sesión protegida" : locked ? "Nube configurada" : "Sin cuenta conectada";
+  $("accountDetail").textContent = cloud ? state.currentUser?.email || "Cuenta autenticada" : locked ? "Iniciá sesión para acceder a tus registros en la nube." : "Los registros están guardados en este navegador, sin sincronización entre dispositivos.";
   $("signOut").classList.toggle("hidden", !cloud);
 }
 function loadCloudConfig() {
@@ -546,6 +550,39 @@ async function exportBackup() {
   a.href = url; a.download = `bitacora-backup-${dateKey(new Date())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1500);
   showToast(totalBytes > 40 * 1024 * 1024 ? "Copia exportada. Algunas evidencias grandes quedaron solo como referencia." : "Copia JSON exportada.");
 }
+function mapImportedRecord(raw) {
+  const rawType = String(raw.type || raw.tipo || "actividad").toLowerCase();
+  const type = rawType.includes("objetivo") || rawType.includes("tarea") ? "objetivo" :
+    rawType.includes("interrup") ? "interrupcion" : rawType.includes("nota") ? "nota" : "actividad";
+  const rawStatus = String(raw.status || raw.estado || "en_curso").toLowerCase();
+  const status = rawStatus.includes("complet") || rawStatus === "done" ? "completada" :
+    rawStatus.includes("pend") ? "pendiente" : rawStatus.includes("bloque") ? "bloqueada" : "en_curso";
+  const rawPriority = String(raw.priority || raw.prioridad || "media").toLowerCase();
+  const priority = rawPriority.includes("urgent") ? "urgente" : rawPriority.includes("alt") ? "alta" :
+    rawPriority.includes("baj") ? "baja" : "media";
+  const rawDate = String(raw.date || raw.fecha || dateKey(new Date()));
+  let date = rawDate;
+  if (/^\\d{2}\\/\\d{2}\\/\\d{4}$/.test(rawDate)) {
+    const [day, month, year] = rawDate.split("/");
+    date = `${year}-${month}-${day}`;
+  } else if (/^\\d{4}-\\d{2}-\\d{2}/.test(rawDate)) date = rawDate.slice(0, 10);
+  const timeRange = String(raw.horario || "");
+  const timeParts = timeRange.match(/([0-2]\\d:[0-5]\\d)/g) || [];
+  return {
+    ...raw, id: raw.id || uid(), date, type,
+    title: raw.title || raw.titulo || raw["título"] || "Registro sin título",
+    description: raw.description || raw.descripcion || raw["descripción"] || "",
+    start_time: raw.start_time || raw.desde || timeParts[0] || null,
+    end_time: raw.end_time || raw.hasta || timeParts[1] || null,
+    project: raw.project || raw.proyecto || "",
+    result: raw.result || raw.resultado || "",
+    status, priority,
+    impact: raw.impact || raw.interrupcion || raw["interrupción"] || null,
+    next_step: raw.next_step || raw.proximo_paso || raw["próximo paso"] || raw["próximo_paso"] || "",
+    link: raw.link || raw.enlace || "",
+    attachments: raw.attachments || raw.adjuntos || []
+  };
+}
 async function importBackup(file) {
   const parsed = JSON.parse(await file.text());
   const imported = Array.isArray(parsed) ? parsed : parsed.records;
@@ -553,7 +590,7 @@ async function importBackup(file) {
   if (!confirm(`Se van a importar ${imported.length} registros. Los IDs coincidentes se actualizarán y los demás se agregarán. ¿Continuar?`)) return;
   let done = 0;
   for (const raw of imported) {
-    const record = normalizeRecord(raw);
+    const record = normalizeRecord(mapImportedRecord(raw));
     const attachments = [];
     for (const item of raw.attachments || []) {
       if (item.dataUrl) {
@@ -627,6 +664,14 @@ function wireEvents() {
   $("gateAuthForm").addEventListener("submit", (event) => { event.preventDefault(); handleAuthForm(event.currentTarget, "gateEmail", "gatePassword"); });
   $("resetPassword").addEventListener("click", () => resetPassword($("authEmail").value.trim()));
   $("gateReset").addEventListener("click", () => resetPassword($("gateEmail").value.trim()));
+  $("gateLocalMode").addEventListener("click", async () => {
+    if (!confirm("Volver al modo local de este navegador. Esto no borra los datos guardados en Supabase. ¿Continuar?")) return;
+    if (state.supabase && state.cloudSession) await state.supabase.auth.signOut();
+    localStorage.removeItem(CONFIG_KEY);
+    state.supabase = null; state.cloudSession = null; state.currentUser = null; state.cloudConfigured = false;
+    state.records = readLocalRecords(); $("authGate").classList.add("hidden");
+    setStorageStatus(false); renderAll(); showToast("Modo local activado. Los datos de la nube no se modificaron.");
+  });
   $("exportJson").addEventListener("click", exportBackup);
   $("importJson").addEventListener("change", async (event) => {
     const file = event.target.files?.[0]; if (!file) return;
