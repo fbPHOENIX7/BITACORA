@@ -31,7 +31,7 @@ const state = {
 const pad = (n) => String(n).padStart(2, "0");
 const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 const parseDate = (value) => { const [y, m, d] = value.split("-").map(Number); return new Date(y, m - 1, d); };
-const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+function startOfDay(date) { return new Date(date.getFullYear(), date.getMonth(), date.getDate()); }
 const addDays = (date, days) => { const d = new Date(date); d.setDate(d.getDate() + days); return d; };
 const startOfWeek = (date) => { const d = startOfDay(date); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
 const formatLong = (date) => date.toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
@@ -208,14 +208,14 @@ function setType(type) {
   $("impactField").classList.toggle("hidden", type !== "interrupcion");
   $("entryStatus").disabled = type === "nota";
 }
-function resetEntryForm() {
+function resetEntryForm() { $("extraFields").open=false;
   $("entryForm").reset(); $("entryId").value = ""; $("entryDate").value = dateKey(state.selectedDate);
   $("entryStatus").value = "en_curso"; $("entryPriority").value = "media";
   $("fileList").innerHTML = ""; state.pendingFiles = []; state.editingId = null;
   $("cancelEdit").classList.add("hidden"); $("saveEntry").textContent = "Guardar registro ↗";
   setType("actividad");
 }
-function populateEntryForm(record) {
+function populateEntryForm(record) { $("extraFields").open=true;
   state.editingId = record.id; $("entryId").value = record.id;
   $("entryTitle").value = record.title || ""; $("entryDescription").value = record.description || "";
   $("entryDate").value = record.date; $("entryProject").value = record.project || "";
@@ -706,6 +706,7 @@ function wireEvents() {
 }
 
 async function init() {
+  const theme = (v) => { document.documentElement.dataset.theme=v; $("themeToggle").textContent=v==="light"?"☾":"☀"; localStorage.setItem("bitacora-theme",v); }; theme(localStorage.getItem("bitacora-theme") || (matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")); $("themeToggle").onclick=()=>theme(document.documentElement.dataset.theme==="light"?"dark":"light");
   wireEvents();
   state.records = readLocalRecords();
   $("selectedDate").value = dateKey(state.selectedDate);
