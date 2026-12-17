@@ -491,8 +491,16 @@ function setStorageStatus(cloud) {
   $("accountDetail").textContent = cloud ? state.currentUser?.email || "Cuenta autenticada" : locked ? "Iniciá sesión para acceder a tus registros en la nube." : "Los registros están guardados en este navegador, sin sincronización entre dispositivos.";
   $("signOut").classList.toggle("hidden", !cloud);
 }
+const DEFAULT_CLOUD_CONFIG = {
+  url: "https://folocbxndxofffpqxfbr.supabase.co",
+  key: "sb_publishable_S4rHAgnembjIUxo8iSpDOA_F-XUzV26"
+};
+const OWNER_EMAIL = "nicolasintegra19@gmail.com";
 function loadCloudConfig() {
-  try { return JSON.parse(localStorage.getItem(CONFIG_KEY) || "null"); } catch { return null; }
+  try {
+    const saved = JSON.parse(localStorage.getItem(CONFIG_KEY) || "null");
+    return saved?.url && saved?.key ? saved : DEFAULT_CLOUD_CONFIG;
+  } catch { return DEFAULT_CLOUD_CONFIG; }
 }
 async function initializeCloud() {
   const config = loadCloudConfig();
@@ -529,6 +537,26 @@ async function signIn(email, password) {
   state.cloudSession = data.session; state.currentUser = data.user;
   $("authGate").classList.add("hidden"); setStorageStatus(true); await loadCloudRecords();
   switchView("dayView"); showToast("Sesión iniciada.");
+}
+async function signUpOwner() {
+  if (!state.supabase) throw new Error("La conexión con Supabase todavía no está lista.");
+  const email = $("gateEmail").value.trim().toLowerCase();
+  const password = $("gatePassword").value;
+  if (email !== OWNER_EMAIL) throw new Error("El registro está reservado al correo autorizado.");
+  if (password.length < 12) throw new Error("Elegí una contraseña de al menos 12 caracteres.");
+  const { data, error } = await state.supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: window.location.origin + window.location.pathname }
+  });
+  if (error) throw error;
+  if (data.session) {
+    state.cloudSession = data.session; state.currentUser = data.user;
+    $("authGate").classList.add("hidden"); setStorageStatus(true); await loadCloudRecords();
+    switchView("dayView"); showToast("Cuenta creada y sesión iniciada.");
+  } else {
+    showToast("Cuenta creada. Revisá tu correo y confirmá el enlace; después iniciá sesión.");
+  }
 }
 async function handleAuthForm(form, emailId, passwordId) {
   const button = form.querySelector('button[type="submit"]'); button.disabled = true;
@@ -686,6 +714,12 @@ function wireEvents() {
   $("accountButton").addEventListener("click", () => switchView("settingsView"));
   $("authForm").addEventListener("submit", (event) => { event.preventDefault(); handleAuthForm(event.currentTarget, "authEmail", "authPassword"); });
   $("gateAuthForm").addEventListener("submit", (event) => { event.preventDefault(); handleAuthForm(event.currentTarget, "gateEmail", "gatePassword"); });
+  $("gateSignUp").addEventListener("click", async () => {
+    const button = $("gateSignUp"); button.disabled = true;
+    try { await signUpOwner(); }
+    catch (error) { showToast(error.message || "No se pudo crear la cuenta."); }
+    finally { button.disabled = false; }
+  });
   $("resetPassword").addEventListener("click", () => resetPassword($("authEmail").value.trim()));
   $("gateReset").addEventListener("click", () => resetPassword($("gateEmail").value.trim()));
   $("gateLocalMode").addEventListener("click", async () => {
