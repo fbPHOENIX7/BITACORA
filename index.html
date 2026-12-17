@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d16">
+  <meta name="description" content="Bitácora laboral privada de Nico. Registro diario, calendario e informes.">
+  <title>BITÁCORA · by Nico -</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Bitácora inicio">
+        <span class="brand-mark">B</span>
+        <span><strong>BITÁCORA</strong><small>by Nico -</small></span>
+      </a>
+      <div class="nav-label">Espacio de trabajo</div>
+      <nav class="main-nav" aria-label="Navegación principal">
+        <button class="nav-link active" data-view="dayView"><span>◷</span>Mi jornada</button>
+        <button class="nav-link" data-view="calendarView"><span>▦</span>Calendario</button>
+        <button class="nav-link" data-view="reportsView"><span>▤</span>Informes</button>
+        <button class="nav-link" data-view="settingsView"><span>⚙</span>Ajustes y datos</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-card">
+          <span class="privacy-icon">◈</span>
+          <strong>Tu espacio privado</strong>
+          <p>Vos administrás los registros. RRHH recibe únicamente los informes que decidís generar.</p>
+        </div>
+        <div class="sidebar-signature">INTEGRA · WORKSPACE PERSONAL</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="breadcrumb">BITÁCORA <span>/</span> <b id="breadcrumbLabel">MI JORNADA</b></div>
+        <div class="topbar-actions">
+          <span class="sync-state local" id="syncState"><i></i> MODO LOCAL</span>
+          <span class="today-chip" id="todayChip"></span>
+          <button class="avatar" id="accountButton" title="Cuenta y privacidad">YO</button>
+        </div>
+      </header>
+
+      <section class="view active" id="dayView">
+        <header class="page-heading">
+          <div>
+            <p class="eyebrow">Registro de actividad · espacio personal</p>
+            <h1>Tu jornada, <span>en foco.</span></h1>
+            <p>Dejá asentado qué hiciste, qué avanzó y qué apareció en el camino.</p>
+          </div>
+          <div class="date-box">
+            <label for="selectedDate">JORNADA SELECCIONADA</label>
+            <input type="date" id="selectedDate">
+            <span class="live-status"><i></i> REGISTRO CRONOLÓGICO</span>
+          </div>
+        </header>
+
+        <div class="stats-grid">
+          <article class="stat-card cyan"><span>Objetivos cumplidos</span><strong id="statGoals">0/0</strong><small>del día seleccionado</small></article>
+          <article class="stat-card blue"><span>Actividades</span><strong id="statActivities">0</strong><small>registros de trabajo</small></article>
+          <article class="stat-card green"><span>Tiempo efectivo</span><strong id="statEffective">0h</strong><small id="statTotalTime">0h registradas</small></article>
+          <article class="stat-card amber"><span>Interrupciones</span><strong id="statInterruptions">0</strong><small id="statInterruptTime">0 min registrados</small></article>
+        </div>
+
+        <div class="day-layout">
+          <div class="main-column">
+            <section class="panel">
+              <div class="panel-heading">
+                <div><h2>Línea de tiempo</h2><p>Todo lo que pasó durante tu jornada, en orden cronológico.</p></div>
+                <button class="small-action" id="newEntryTop">＋ REGISTRAR</button>
+              </div>
+              <div class="timeline" id="timeline"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading">
+                <div><h2>Objetivos y pendientes</h2><p>Marcá los avances y trasladá lo pendiente a otra jornada.</p></div>
+                <button class="small-action" id="newGoal">＋ OBJETIVO</button>
+              </div>
+              <div class="goal-list" id="goalList"></div>
+            </section>
+          </div>
+
+          <div class="side-column">
+            <section class="panel capture-panel" id="capturePanel">
+              <div class="panel-heading">
+                <div><h2>Nuevo registro</h2><p>Capturá una actividad, objetivo o interrupción.</p></div>
+                <span class="panel-kicker">CAPTURA</span>
+              </div>
+              <form id="entryForm" class="entry-form">
+                <input type="hidden" id="entryId">
+                <div class="type-tabs" role="group" aria-label="Tipo de registro">
+                  <button type="button" class="type-tab active" data-type="actividad">Actividad</button>
+                  <button type="button" class="type-tab" data-type="objetivo">Objetivo</button>
+                  <button type="button" class="type-tab" data-type="interrupcion">Interrupción</button>
+                  <button type="button" class="type-tab" data-type="nota">Nota privada</button>
+                </div>
+                <div class="field">
+                  <label for="entryTitle">Título *</label>
+                  <input id="entryTitle" required maxlength="140" placeholder="Ej. Optimización de campaña de Meta">
+                </div>
+                <div class="field">
+                  <label for="entryDescription">Descripción / detalle</label>
+                  <textarea id="entryDescription" rows="3" placeholder="Qué hiciste, qué pasó o qué necesitás recordar…"></textarea>
+                </div>
+                <div class="field-row">
+                  <div class="field"><label for="entryDate">Fecha</label><input type="date" id="entryDate" required></div>
+                  <div class="field"><label for="entryProject">Proyecto / área</label><input id="entryProject" maxlength="100" placeholder="Marketing, Ecommerce…"></div>
+                </div>
+                <div class="field-row">
+                  <div class="field"><label for="entryStart">Desde</label><input type="time" id="entryStart"></div>
+                  <div class="field"><label for="entryEnd">Hasta</label><input type="time" id="entryEnd"></div>
+                </div>
+                <div class="field-row">
+                  <div class="field"><label for="entryStatus">Estado</label><select id="entryStatus"><option value="en_curso">En curso</option><option value="pendiente">Pendiente</option><option value="completada">Completada</option><option value="bloqueada">Bloqueada</option></select></div>
+                  <div class="field"><label for="entryPriority">Prioridad</label><select id="entryPriority"><option value="media">Media</option><option value="baja">Baja</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></div>
+                </div>
+                <div class="field hidden" id="impactField">
+                  <label for="entryImpact">Impacto de la interrupción</label>
+                  <select id="entryImpact"><option value="medio">Medio — modificó la planificación</option><option value="bajo">Bajo — se resolvió rápido</option><option value="alto">Alto — desplazó una tarea prioritaria</option></select>
+                </div>
+                <div class="field">
+                  <label for="entryResult">Resultado / avance</label>
+                  <textarea id="entryResult" rows="2" placeholder="Qué quedó resuelto o qué resultado obtuviste…"></textarea>
+                </div>
+                <div class="field">
+                  <label for="entryNext">Próximo paso</label>
+                  <input id="entryNext" maxlength="240" placeholder="Qué sigue, quién debe responder o qué falta">
+                </div>
+                <div class="field">
+                  <label for="entryLink">Enlace de respaldo</label>
+                  <input id="entryLink" type="url" placeholder="https://…">
+                </div>
+                <div class="field">
+                  <label>Evidencias y recursos</label>
+                  <label class="upload-zone" for="entryFiles">
+                    <span>↥</span><strong>Adjuntar archivos</strong>
+                    <small>Imágenes, documentos o videos. Máx. 20 MB por archivo.</small>
+                    <input id="entryFiles" type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip">
+                  </label>
+                  <div class="file-list" id="fileList"></div>
+                </div>
+                <div class="form-footer">
+                  <span class="autosave-label">GUARDADO AL CONFIRMAR</span>
+                  <button type="button" class="text-button hidden" id="cancelEdit">Cancelar edición</button>
+                  <button type="submit" class="primary-button" id="saveEntry">Guardar registro ↗</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading"><div><h2>Distribución del tiempo</h2><p>Comparación entre trabajo e interrupciones.</p></div></div>
+              <div class="chart" id="timeChart"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="calendarView">
+        <header class="page-heading">
+          <div><p class="eyebrow">Vista general · planificación</p><h1>Tu trabajo, <span>en perspectiva.</span></h1><p>Consultá las jornadas y abrí cualquier fecha para revisar sus registros.</p></div>
+          <div class="date-box"><label>CALENDARIO CONSOLIDADO</label><strong id="calendarHeading"></strong><span class="live-status"><i></i> VISTA INTERACTIVA</span></div>
+        </header>
+        <section class="panel calendar-panel">
+          <div class="panel-heading calendar-toolbar">
+            <div class="calendar-controls">
+              <button class="icon-button" id="calendarPrev" aria-label="Anterior">‹</button>
+              <button class="small-action" id="calendarToday">HOY</button>
+              <button class="icon-button" id="calendarNext" aria-label="Siguiente">›</button>
+              <h2 id="calendarMonthLabel"></h2>
+            </div>
+            <div class="view-switch" role="group" aria-label="Vista del calendario">
+              <button class="active" data-calendar-mode="month">Mes</button>
+              <button data-calendar-mode="week">Semana</button>
+              <button data-calendar-mode="day">Día</button>
+            </div>
+          </div>
+          <div class="calendar-legend" id="calendarLegend"></div>
+          <div id="calendarCanvas" class="calendar-canvas"></div>
+        </section>
+      </section>
+
+      <section class="view" id="reportsView">
+        <header class="page-heading">
+          <div><p class="eyebrow">Resultados · seguimiento</p><h1>Informes <span>para compartir.</span></h1><p>Prepará un resumen laboral claro para RRHH, sin compartir el acceso a tu bitácora.</p></div>
+          <div class="date-box"><label>EXPORTACIÓN</label><strong>Resumen laboral</strong><span class="live-status"><i></i> VISTA PREVIA</span></div>
+        </header>
+        <section class="panel report-panel">
+          <div class="panel-heading"><div><h2>Generador de informes</h2><p>Elegí el período, revisá el contenido y exportalo a PDF.</p></div><span class="panel-kicker">RRHH</span></div>
+          <div class="report-controls">
+            <div class="field"><label for="reportPeriod">Período</label><select id="reportPeriod"><option value="day">Diario</option><option value="week" selected>Semanal</option><option value="month">Mensual</option><option value="custom">Personalizado</option></select></div>
+            <div class="field"><label for="reportFrom">Desde</label><input type="date" id="reportFrom"></div>
+            <div class="field"><label for="reportTo">Hasta</label><input type="date" id="reportTo"></div>
+            <button class="primary-button" id="buildReport">Actualizar informe</button>
+            <button class="secondary-button" id="printReport">Imprimir / Guardar PDF</button>
+          </div>
+          <div class="notice">Las notas privadas quedan excluidas. El PDF es un documento independiente: no otorga acceso a tus registros ni a la aplicación.</div>
+          <div class="report-preview" id="reportPreview"></div>
+        </section>
+      </section>
+
+      <section class="view" id="settingsView">
+        <header class="page-heading">
+          <div><p class="eyebrow">Privacidad · almacenamiento · portabilidad</p><h1>Ajustes <span>y tus datos.</span></h1><p>Configurá la nube privada o administrá una copia de seguridad manual.</p></div>
+          <div class="date-box"><label>CONTROL DE DATOS</label><strong id="storageModeLabel">Modo local</strong><span class="live-status"><i></i> CONFIGURACIÓN</span></div>
+        </header>
+        <div class="settings-grid">
+          <section class="panel settings-panel">
+            <div class="panel-heading"><div><h2>Nube privada</h2><p>Conectá Supabase para iniciar sesión y acceder desde tus dispositivos.</p></div><span class="panel-kicker">SUPABASE</span></div>
+            <div class="settings-content">
+              <div class="notice">La conexión en la nube requiere un proyecto Supabase y ejecutar el archivo <code>supabase/schema.sql</code>. La clave pública (anon key) no es una contraseña: la privacidad real la aplican el inicio de sesión y las políticas RLS de la base de datos.</div>
+              <form id="cloudConfigForm">
+                <div class="field"><label for="supabaseUrl">Project URL</label><input id="supabaseUrl" type="url" placeholder="https://tu-proyecto.supabase.co"></div>
+                <div class="field"><label for="supabaseKey">Anon / publishable key</label><textarea id="supabaseKey" rows="2" placeholder="Pegá la clave pública de tu proyecto"></textarea></div>
+                <div class="form-footer"><button class="secondary-button" type="button" id="disconnectCloud">Desconectar nube</button><button class="primary-button" type="submit">Guardar y conectar</button></div>
+              </form>
+              <div class="account-box" id="accountBox">
+                <div><strong id="accountStatus">Sin cuenta conectada</strong><p id="accountDetail">Tus registros se guardan en este navegador.</p></div>
+                <button class="secondary-button hidden" id="signOut">Cerrar sesión</button>
+              </div>
+              <form id="authForm" class="auth-inline hidden">
+                <h3>Ingresar a tu bitácora</h3>
+                <div class="field"><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="username" required placeholder="tu@email.com"></div>
+                <div class="field"><label for="authPassword">Contraseña</label><input id="authPassword" type="password" autocomplete="current-password" required placeholder="Tu contraseña"></div>
+                <div class="form-footer"><button class="text-button" type="button" id="resetPassword">Recuperar contraseña</button><button class="primary-button" type="submit">Iniciar sesión</button></div>
+              </form>
+            </div>
+          </section>
+
+          <section class="panel settings-panel">
+            <div class="panel-heading"><div><h2>Copias y transferencia</h2><p>Conservá tus datos y compartilos manualmente con ChatGPT.</p></div><span class="panel-kicker">JSON</span></div>
+            <div class="settings-content">
+              <div class="data-action"><div><strong>Exportar copia completa</strong><p>Descargá registros y evidencias disponibles en un archivo JSON.</p></div><button class="secondary-button" id="exportJson">Exportar JSON ↓</button></div>
+              <div class="data-action"><div><strong>Importar copia o respuesta de ChatGPT</strong><p>Importá un JSON compatible. Los registros se combinan por ID; no se borra lo existente.</p></div><label class="secondary-button file-button" for="importJson">Elegir JSON ↑<input type="file" id="importJson" accept=".json,application/json"></label></div>
+              <div class="data-action"><div><strong>Preparar resumen para ChatGPT</strong><p>Copiá un resumen estructurado de la jornada seleccionada, sin adjuntos ni notas privadas.</p></div><button class="secondary-button" id="copyForChatGPT">Copiar resumen</button></div>
+              <div class="notice">No hay sincronización automática con ChatGPT. La transferencia se realiza cuando vos exportás, copiás o importás un archivo.</div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <footer class="app-footer"><span>BITÁCORA · by Nico -</span><span id="footerMessage">Tus registros son tuyos.</span></footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="modal-backdrop hidden" id="authGate">
+    <section class="auth-card">
+      <div class="brand-mark large">B</div>
+      <p class="eyebrow">ACCESO PRIVADO</p>
+      <h2>Tu bitácora te espera.</h2>
+      <p>Iniciá sesión para acceder a tus registros protegidos en la nube.</p>
+      <form id="gateAuthForm">
+        <div class="field"><label for="gateEmail">Email</label><input id="gateEmail" type="email" autocomplete="username" required></div>
+        <div class="field"><label for="gatePassword">Contraseña</label><input id="gatePassword" type="password" autocomplete="current-password" required></div>
+        <button class="primary-button full-width" type="submit">Iniciar sesión</button>
+      </form>
+      <button class="text-button" id="gateReset" type="button">Recuperar contraseña</button>
+      <small>Si todavía no configuraste la nube, volvé a Ajustes para usar el modo local o completar la conexión.</small>
+    </section>
+  </div>
+  <script type="module" src="./app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  </script>
+</body>
+</html>
