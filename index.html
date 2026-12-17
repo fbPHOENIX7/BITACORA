@@ -43,6 +43,7 @@
         <div class="topbar-actions">
           <span class="sync-state local" id="syncState"><i></i> MODO LOCAL</span>
           <span class="today-chip" id="todayChip"></span>
+          <button id="themeToggle" class="icon-button theme-toggle" type="button" aria-label="Cambiar tema">☀</button>
           <button class="avatar" id="accountButton" title="Cuenta y privacidad">YO</button>
         </div>
       </header>
@@ -51,7 +52,7 @@
         <header class="page-heading">
           <div>
             <p class="eyebrow">Registro de actividad · espacio personal</p>
-            <h1>Tu jornada, <span>en foco.</span></h1>
+            <h1>Mi jornada</h1>
             <p>Dejá asentado qué hiciste, qué avanzó y qué apareció en el camino.</p>
           </div>
           <div class="date-box">
@@ -109,7 +110,7 @@
                   <label for="entryDescription">Descripción / detalle</label>
                   <textarea id="entryDescription" rows="3" placeholder="Qué hiciste, qué pasó o qué necesitás recordar…"></textarea>
                 </div>
-                <div class="field-row">
+                <details id="extraFields"><summary>Más detalles y evidencias</summary><div class="field-row">
                   <div class="field"><label for="entryDate">Fecha</label><input type="date" id="entryDate" required></div>
                   <div class="field"><label for="entryProject">Proyecto / área</label><input id="entryProject" maxlength="100" placeholder="Marketing, Ecommerce…"></div>
                 </div>
@@ -146,7 +147,7 @@
                   </label>
                   <div class="file-list" id="fileList"></div>
                 </div>
-                <div class="form-footer">
+                </details><div class="form-footer">
                   <span class="autosave-label">GUARDADO AL CONFIRMAR</span>
                   <button type="button" class="text-button hidden" id="cancelEdit">Cancelar edición</button>
                   <button type="submit" class="primary-button" id="saveEntry">Guardar registro ↗</button>
