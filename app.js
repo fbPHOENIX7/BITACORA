@@ -178,6 +178,15 @@ async function loadCloudRecords() {
   state.records = data || [];
   renderAll();
 }
+async function syncChatInbox() {
+  if (!state.supabase || !state.currentUser) return;
+  const { data, error } = await state.supabase.rpc("sync_chat_activity_inbox");
+  if (error) {
+    showToast("No se pudo completar la sincronización inicial de actividades del chat.");
+    return;
+  }
+  if (Number(data) > 0) showToast(`Se incorporaron ${data} actividades confirmadas del chat.`);
+}
 function stopRealtimeSync() {
   if (state.realtimeReloadTimer) clearTimeout(state.realtimeReloadTimer);
   state.realtimeReloadTimer = null;
@@ -560,7 +569,7 @@ async function initializeCloud() {
       if (session) {
         $("authGate").classList.add("hidden");
         setStorageStatus(true);
-        loadCloudRecords().then(startRealtimeSync);
+        syncChatInbox().then(loadCloudRecords).then(startRealtimeSync);
       } else {
         stopRealtimeSync();
         state.records = [];
@@ -571,6 +580,7 @@ async function initializeCloud() {
     });
     if (state.cloudSession) {
       setStorageStatus(true);
+      await syncChatInbox();
       await loadCloudRecords();
       startRealtimeSync();
     } else {
@@ -603,7 +613,7 @@ async function signIn(email, password) {
   const { data, error } = await state.supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
   state.cloudSession = data.session; state.currentUser = data.user;
-  $("authGate").classList.add("hidden"); setStorageStatus(true); await loadCloudRecords(); startRealtimeSync();
+  $("authGate").classList.add("hidden"); setStorageStatus(true); await syncChatInbox(); await loadCloudRecords(); startRealtimeSync();
   switchView("dayView"); showToast("Sesión iniciada.");
 }
 async function handleAuthForm(form, emailId, passwordId) {
