@@ -15,16 +15,16 @@ Aplicación privada para registrar jornadas laborales, objetivos, actividades, i
 
 La aplicación puede abrirse sin configurar servicios externos. En ese caso funciona en **modo local**: registros en localStorage y evidencias en IndexedDB del navegador. Ese modo no sincroniza dispositivos y no debe confundirse con una cuenta protegida por contraseña.
 
-Para usar la bitácora con acceso privado desde más de un dispositivo, configurá Supabase siguiendo estos pasos.
+Para usar la bitácora con acceso privado desde más de un dispositivo, conectá Supabase. Cada dispositivo se autoriza una sola vez mediante un enlace enviado a tu correo; la sesión queda persistida y las modificaciones se actualizan en tiempo real.
 
 ## Configurar Supabase
 
 1. Creá un proyecto en [Supabase](https://supabase.com/).
 2. Abrí **SQL Editor** en el proyecto y ejecutá el contenido completo de [supabase/schema.sql](./supabase/schema.sql).
-3. En **Authentication → Users**, creá tu usuario con tu email y una contraseña segura. No habilites registros públicos si no los necesitás.
+3. En **Authentication → URL Configuration**, agregá la URL publicada de BITÁCORA a las URLs permitidas de redirección.
 4. En **Project Settings → API**, copiá el **Project URL** y la clave **anon / publishable**. Nunca uses la service-role key en el navegador.
-5. Abrí BITÁCORA, entrá a **Ajustes y datos**, pegá la URL y la clave pública y seleccioná **Guardar y conectar**.
-6. Iniciá sesión con el usuario que creaste en Supabase.
+5. Abrí BITÁCORA. La conexión al proyecto ya está preconfigurada; si hace falta, podés revisarla en **Ajustes y datos**.
+6. En el primer ingreso de cada dispositivo, ingresá tu correo y pedí un enlace seguro. Al abrirlo, Supabase crea/autoriza tu cuenta y guarda la sesión en ese navegador. En las siguientes visitas no tenés que volver a iniciar sesión.
 
 La tabla `entries` tiene Row Level Security: cada usuario solo puede leer, crear, modificar y borrar sus propios registros. El bucket `evidence` es privado y también está limitado a la carpeta del usuario autenticado.
 
@@ -32,13 +32,12 @@ La tabla `entries` tiene Row Level Security: cada usuario solo puede leer, crear
 
 En Supabase, configurá la URL del sitio en **Authentication → URL Configuration → Redirect URLs**. La app usa el origen actual como destino del enlace de recuperación.
 
-## Publicar con Netlify
+## Publicar con GitHub Pages
 
-1. Entrá a [Netlify](https://www.netlify.com/) e iniciá sesión.
-2. Elegí **Add new site → Import an existing project → GitHub**.
-3. Seleccioná el repositorio privado `fbPHOENIX7/BITACORA`.
-4. Configurá la rama `main`, dejá el comando de build vacío y usá `.` como directorio de publicación.
-5. Publicá el sitio. Netlify va a actualizarlo cada vez que se incorpore un commit a `main`.
+1. En el repositorio, abrí **Settings → Pages**.
+2. En **Build and deployment**, elegí **Deploy from a branch**.
+3. Seleccioná la rama `main` y la carpeta `/ (root)`, y guardá.
+4. GitHub Pages publica el sitio en `https://fbphoenix7.github.io/BITACORA/` y lo actualiza cuando se incorpora un commit a `main`.
 
 **Importante:** que el repositorio de GitHub sea privado no vuelve privado automáticamente al sitio publicado. El contenido de la aplicación puede ser accesible por URL; los datos laborales en la nube están protegidos por Supabase Auth y las políticas RLS del SQL. No cargues datos en modo local desde un dispositivo compartido.
 
