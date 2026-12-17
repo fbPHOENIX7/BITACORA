@@ -25,6 +25,8 @@ const state = {
   cloudSession: null,
   currentUser: null,
   dbPromise: null,
+  realtimeChannel: null,
+  realtimeReloadTimer: null,
   toastTimer: null
 };
 
@@ -175,6 +177,32 @@ async function loadCloudRecords() {
   if (error) { showToast(`No se pudieron cargar los registros: ${error.message}`); return; }
   state.records = data || [];
   renderAll();
+}
+function stopRealtimeSync() {
+  if (state.realtimeReloadTimer) clearTimeout(state.realtimeReloadTimer);
+  state.realtimeReloadTimer = null;
+  if (state.realtimeChannel && state.supabase) state.supabase.removeChannel(state.realtimeChannel);
+  state.realtimeChannel = null;
+}
+function startRealtimeSync() {
+  if (!state.supabase || !state.currentUser) return;
+  stopRealtimeSync();
+  const userId = state.currentUser.id;
+  state.realtimeChannel = state.supabase
+    .channel(`bitacora-entries-${userId}`)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "entries",
+      filter: `user_id=eq.${userId}`
+    }, () => {
+      if (state.realtimeReloadTimer) clearTimeout(state.realtimeReloadTimer);
+      state.realtimeReloadTimer = setTimeout(() => loadCloudRecords(), 250);
+    })
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") $("footerMessage").textContent = "Sincronización en tiempo real activa.";
+      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") $("footerMessage").textContent = "Sincronización en pausa; se reintentará automáticamente.";
+    });
 }
 async function persistRecord(record) {
   const normalized = normalizeRecord(record);
@@ -511,50 +539,67 @@ async function initializeCloud() {
   $("supabaseUrl").value = config.url; $("supabaseKey").value = config.key;
   try {
     const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
-    state.supabase = createClient(config.url, config.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    state.supabase = createClient(config.url, config.key, { auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storage: window.localStorage,
+      storageKey: "bitacora-owner-session-v1"
+    } });
     const { data, error } = await state.supabase.auth.getSession();
     if (error) throw error;
     state.cloudSession = data.session;
     state.currentUser = data.session?.user || null;
     state.supabase.auth.onAuthStateChange((_event, session) => {
       state.cloudSession = session; state.currentUser = session?.user || null;
-      if (session) { $("authGate").classList.add("hidden"); setStorageStatus(true); loadCloudRecords(); }
-      else { state.records = []; setStorageStatus(false); $("authGate").classList.remove("hidden"); renderAll(); }
+      if (session) {
+        $("authGate").classList.add("hidden");
+        setStorageStatus(true);
+        loadCloudRecords().then(startRealtimeSync);
+      } else {
+        stopRealtimeSync();
+        state.records = [];
+        setStorageStatus(false);
+        $("authGate").classList.remove("hidden");
+        renderAll();
+      }
     });
-    if (state.cloudSession) { setStorageStatus(true); await loadCloudRecords(); }
-    else { state.records = []; setStorageStatus(false); $("authGate").classList.remove("hidden"); }
+    if (state.cloudSession) {
+      setStorageStatus(true);
+      await loadCloudRecords();
+      startRealtimeSync();
+    } else {
+      state.records = [];
+      setStorageStatus(false);
+      $("authGate").classList.remove("hidden");
+    }
   } catch (error) {
     state.supabase = null; state.cloudSession = null; state.currentUser = null; state.records = readLocalRecords();
     state.cloudConfigured = false; setStorageStatus(false); renderAll();
     showToast("No se pudo conectar con Supabase. Revisá la URL y la clave en Ajustes.");
   }
 }
+async function sendAccessLink(email) {
+  if (!state.supabase) throw new Error("La conexión con Supabase todavía no está lista.");
+  if (!email) throw new Error("Ingresá tu correo para recibir el enlace.");
+  const { error } = await state.supabase.auth.signInWithOtp({
+    email: email.trim().toLowerCase(),
+    options: {
+      shouldCreateUser: true,
+      emailRedirectTo: window.location.origin + window.location.pathname
+    }
+  });
+  if (error) throw error;
+  $("magicLinkHint").textContent = `Enlace enviado a ${email}. Abrilo desde este dispositivo para activar la sincronización.`;
+  showToast("Te enviamos un enlace de acceso por correo.");
+}
 async function signIn(email, password) {
   if (!state.supabase) throw new Error("Primero configurá la conexión con Supabase en Ajustes.");
   const { data, error } = await state.supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
   state.cloudSession = data.session; state.currentUser = data.user;
-  $("authGate").classList.add("hidden"); setStorageStatus(true); await loadCloudRecords();
+  $("authGate").classList.add("hidden"); setStorageStatus(true); await loadCloudRecords(); startRealtimeSync();
   switchView("dayView"); showToast("Sesión iniciada.");
-}
-async function signUpOwner() {
-  if (!state.supabase) throw new Error("La conexión con Supabase todavía no está lista.");
-  const email = $("gateEmail").value.trim().toLowerCase();
-  const password = $("gatePassword").value;
-  if (password.length < 12) throw new Error("Elegí una contraseña de al menos 12 caracteres.");
-  const { data, error } = await state.supabase.auth.signUp({
-    email,
-    password,
-    options: { emailRedirectTo: window.location.origin + window.location.pathname }
-  });
-  if (error) throw error;
-  if (data.session) {
-    state.cloudSession = data.session; state.currentUser = data.user;
-    $("authGate").classList.add("hidden"); setStorageStatus(true); await loadCloudRecords();
-    switchView("dayView"); showToast("Cuenta creada y sesión iniciada.");
-  } else {
-    showToast("Cuenta creada. Revisá tu correo y confirmá el enlace; después iniciá sesión.");
-  }
 }
 async function handleAuthForm(form, emailId, passwordId) {
   const button = form.querySelector('button[type="submit"]'); button.disabled = true;
@@ -703,6 +748,7 @@ function wireEvents() {
   });
   $("disconnectCloud").addEventListener("click", async () => {
     if (!confirm("¿Desconectar Supabase de este navegador? Los registros de la nube no se borran.")) return;
+    stopRealtimeSync();
     if (state.supabase && state.cloudSession) await state.supabase.auth.signOut();
     localStorage.removeItem(CONFIG_KEY); state.supabase = null; state.cloudSession = null; state.currentUser = null; state.cloudConfigured = false;
     state.records = readLocalRecords(); $("supabaseUrl").value = ""; $("supabaseKey").value = ""; $("authGate").classList.add("hidden");
@@ -711,23 +757,16 @@ function wireEvents() {
   $("signOut").addEventListener("click", async () => { if (state.supabase) await state.supabase.auth.signOut(); });
   $("accountButton").addEventListener("click", () => switchView("settingsView"));
   $("authForm").addEventListener("submit", (event) => { event.preventDefault(); handleAuthForm(event.currentTarget, "authEmail", "authPassword"); });
-  $("gateAuthForm").addEventListener("submit", (event) => { event.preventDefault(); handleAuthForm(event.currentTarget, "gateEmail", "gatePassword"); });
-  $("gateSignUp").addEventListener("click", async () => {
-    const button = $("gateSignUp"); button.disabled = true;
-    try { await signUpOwner(); }
-    catch (error) { showToast(error.message || "No se pudo crear la cuenta."); }
+  $("gateAuthForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try { await sendAccessLink($("gateEmail").value.trim()); }
+    catch (error) { showToast(error.message || "No se pudo enviar el enlace."); }
     finally { button.disabled = false; }
   });
   $("resetPassword").addEventListener("click", () => resetPassword($("authEmail").value.trim()));
-  $("gateReset").addEventListener("click", () => resetPassword($("gateEmail").value.trim()));
-  $("gateLocalMode").addEventListener("click", async () => {
-    if (!confirm("Volver al modo local de este navegador. Esto no borra los datos guardados en Supabase. ¿Continuar?")) return;
-    if (state.supabase && state.cloudSession) await state.supabase.auth.signOut();
-    localStorage.removeItem(CONFIG_KEY);
-    state.supabase = null; state.cloudSession = null; state.currentUser = null; state.cloudConfigured = false;
-    state.records = readLocalRecords(); $("authGate").classList.add("hidden");
-    setStorageStatus(false); renderAll(); showToast("Modo local activado. Los datos de la nube no se modificaron.");
-  });
   $("exportJson").addEventListener("click", exportBackup);
   $("importJson").addEventListener("change", async (event) => {
     const file = event.target.files?.[0]; if (!file) return;
