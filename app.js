@@ -562,7 +562,7 @@ function mapImportedRecord(raw) {
     rawPriority.includes("baj") ? "baja" : "media";
   const rawDate = String(raw.date || raw.fecha || dateKey(new Date()));
   let date = rawDate;
-  if (/^\d{2}\\/\d{2}\\/\d{4}$/.test(rawDate)) {
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(rawDate)) {
     const [day, month, year] = rawDate.split("/");
     date = `${year}-${month}-${day}`;
   } else if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) date = rawDate.slice(0, 10);
