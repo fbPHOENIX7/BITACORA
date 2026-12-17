@@ -43,6 +43,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .sync-state i,.live-status i{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;box-shadow:0 0 10px currentColor}
 .sync-state.cloud{color:var(--green);border-color:rgba(140,224,180,.25)}
 .sync-state.local{color:var(--amber)}
+.sync-state.pending{color:var(--cyan);border-color:rgba(118,224,244,.25)}
 .avatar{width:33px;height:33px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:linear-gradient(145deg,#263e59,#55477e);color:var(--text);font:600 10px var(--display)}
 .view{display:none}
 .view.active{display:block;animation:rise .35s ease both}
