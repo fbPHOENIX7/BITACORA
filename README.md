@@ -45,7 +45,7 @@ En Supabase, configurá la URL del sitio en **Authentication → URL Configurati
 
 - **Exportar JSON:** descarga registros y adjuntos que el navegador o Supabase puedan recuperar.
 - **Importar JSON:** combina registros por ID; los IDs coincidentes se actualizan y los demás se agregan.
-- **ChatGPT:** copiá el resumen de una jornada, pegalo en una conversación y, si recibís un JSON compatible, importalo manualmente. No existe sincronización automática con ChatGPT.
+- **ChatGPT:** las actividades que el usuario confirma en la conversación se depositan en una bandeja privada y se reflejan en la bitácora. Solo se copian los registros marcados como confirmados por el usuario; las notas privadas del sitio siguen excluidas de los informes.
 
 ## Desarrollo
 
