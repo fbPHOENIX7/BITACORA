@@ -319,7 +319,8 @@ function renderGoals() {
   $("goalList").innerHTML = list.map((r) => `<div class="goal-item ${r.status === "completada" ? "done" : ""}">
     <input type="checkbox" data-goal="${escapeHTML(r.id)}" ${r.status === "completada" ? "checked" : ""} aria-label="Marcar objetivo">
     <div class="goal-copy"><div class="goal-title">${escapeHTML(r.title)}</div><div class="goal-meta">${r.date === todayKey ? "ESTE DÍA" : "PENDIENTE · " + escapeHTML(formatShort(parseDate(r.date)))}${r.project ? " · " + escapeHTML(r.project) : ""}</div>
-    ${r.date !== todayKey && r.status !== "completada" ? `<button class="goal-carry" data-carry="${escapeHTML(r.id)}">↳ Pasar a esta jornada</button>` : ""}</div></div>`).join("");
+    ${r.date !== todayKey && r.status !== "completada" ? `<button class="goal-carry" data-carry="${escapeHTML(r.id)}">↳ Pasar a esta jornada</button>` : ""}
+    <div class="entry-actions"><button class="mini-button" data-goal-edit="${escapeHTML(r.id)}">Editar</button><button class="mini-button" data-goal-delete="${escapeHTML(r.id)}">Eliminar</button></div></div></div>`).join("");
   $("goalList").querySelectorAll("[data-goal]").forEach((checkbox) => checkbox.addEventListener("change", async () => {
     const record = state.records.find((r) => r.id === checkbox.dataset.goal); if (!record) return;
     record.status = checkbox.checked ? "completada" : "pendiente"; record.updated_at = new Date().toISOString();
@@ -329,6 +330,14 @@ function renderGoals() {
     const record = state.records.find((r) => r.id === button.dataset.carry); if (!record) return;
     record.date = todayKey; record.updated_at = new Date().toISOString();
     try { await persistRecord(record); renderAll(); showToast("Pendiente trasladado a esta jornada."); } catch (error) { showToast(error.message); }
+  }));
+  $("goalList").querySelectorAll("[data-goal-edit]").forEach((button) => button.addEventListener("click", () => {
+    const record = state.records.find((r) => r.id === button.dataset.goalEdit); if (record) populateEntryForm(record);
+  }));
+  $("goalList").querySelectorAll("[data-goal-delete]").forEach((button) => button.addEventListener("click", async () => {
+    const record = state.records.find((r) => r.id === button.dataset.goalDelete);
+    if (!record || !confirm("¿Eliminar este objetivo?")) return;
+    try { await removeRecord(record); renderAll(); showToast("Objetivo eliminado."); } catch (error) { showToast(error.message || "No se pudo eliminar."); }
   }));
 }
 function renderTimeChart() {
@@ -430,6 +439,20 @@ function buildReport() {
   const projects = {};
   activities.forEach((r) => { const name = r.project || "Sin área asignada"; projects[name] = (projects[name] || 0) + minutesBetween(r.start_time,r.end_time); });
   const projectRows = Object.entries(projects).sort((a,b) => b[1] - a[1]).map(([name,mins]) => `<div class="report-entry"><strong>${escapeHTML(name)}</strong><small>${escapeHTML(durationLabel(mins))}</small></div>`).join("");
+  const spanDays = Math.max(1, Math.round((parseDate(to) - parseDate(from)) / 86400000) + 1);
+  const stepDays = spanDays <= 31 ? 1 : 7;
+  const trendBuckets = [];
+  for (let cursor = parseDate(from); cursor <= parseDate(to); cursor = addDays(cursor, stepDays)) {
+    const bucketEnd = addDays(cursor, stepDays - 1) > parseDate(to) ? parseDate(to) : addDays(cursor, stepDays - 1);
+    const startKey = dateKey(cursor), endKey = dateKey(bucketEnd);
+    const bucketRecords = records.filter((r) => r.date >= startKey && r.date <= endKey);
+    const activity = bucketRecords.filter((r) => r.type === "actividad").reduce((sum,r) => sum + minutesBetween(r.start_time,r.end_time), 0);
+    const interruptions = bucketRecords.filter((r) => r.type === "interrupcion").reduce((sum,r) => sum + minutesBetween(r.start_time,r.end_time), 0);
+    trendBuckets.push({ label: stepDays === 1 ? formatShort(cursor) : `${formatShort(cursor)}–${formatShort(bucketEnd)}`, activity, interruptions });
+  }
+  const trendMax = Math.max(1, ...trendBuckets.flatMap((b) => [b.activity,b.interruptions]));
+  const trendRows = trendBuckets.map((b) => `<div class="trend-row"><span class="trend-label">${escapeHTML(b.label)}</span><div class="trend-bars"><i class="trend-bar activity" style="--trend-width:${b.activity / trendMax * 100}%"></i><i class="trend-bar interruption" style="--trend-width:${b.interruptions / trendMax * 100}%"></i></div><small>${b.activity ? (b.activity/60).toFixed(1).replace(".",",") + "h" : "—"}</small></div>`).join("");
+  const trendHtml = `<div class="report-section-title">Evolución diaria ${stepDays === 1 ? "" : "por semana"}</div><div class="trend-legend"><span><i class="activity-key"></i>Actividad</span><span><i class="interruption-key"></i>Interrupciones</span></div><div class="trend-list">${trendRows}</div>`;
   $("reportPreview").innerHTML = `<h3>Resumen de actividad laboral</h3>
     <p>Período: <b>${escapeHTML(formatLong(parseDate(from)))}</b> al <b>${escapeHTML(formatLong(parseDate(to)))}</b><br>Generado el ${escapeHTML(formatLong(new Date()))}. Se excluyen las notas privadas.</p>
     <div class="report-kpis">
@@ -440,6 +463,7 @@ function buildReport() {
     </div>
     <p><b>Días con actividad:</b> ${days} · <b>Tiempo de actividad registrado:</b> ${escapeHTML(durationLabel(workMins))} · <b>Tiempo de interrupciones:</b> ${escapeHTML(durationLabel(interruptionMins))}</p>
     ${projectRows ? '<div class="report-section-title">Distribución por proyecto / área</div>' + projectRows : ""}
+    ${trendHtml}
     <div class="report-section-title">Detalle de actividades y avances</div>
     ${records.length ? records.map((r) => `<article class="report-entry"><strong>${escapeHTML(r.title)}</strong><small>${escapeHTML(formatLong(parseDate(r.date)))} · ${escapeHTML(timeLabel(r))} · ${escapeHTML(TYPE_META[r.type]?.label || r.type)}${r.project ? " · " + escapeHTML(r.project) : ""} · ${escapeHTML(STATUS_LABELS[r.status] || "")}</small>
       ${r.description ? `<p>${escapeHTML(r.description)}</p>` : ""}${r.result ? `<p><b>Resultado:</b> ${escapeHTML(r.result)}</p>` : ""}${r.next_step ? `<p><b>Próximo paso:</b> ${escapeHTML(r.next_step)}</p>` : ""}${r.impact ? `<p><b>Impacto:</b> ${escapeHTML(r.impact)}</p>` : ""}${r.link && safeUrl(r.link) ? `<p>Enlace: ${escapeHTML(r.link)}</p>` : ""}</article>`).join("") : '<p>No hay registros laborales en este período.</p>'}
