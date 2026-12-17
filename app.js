@@ -495,7 +495,6 @@ const DEFAULT_CLOUD_CONFIG = {
   url: "https://folocbxndxofffpqxfbr.supabase.co",
   key: "sb_publishable_S4rHAgnembjIUxo8iSpDOA_F-XUzV26"
 };
-const OWNER_EMAIL = "nicolasintegra19@gmail.com";
 function loadCloudConfig() {
   try {
     const saved = JSON.parse(localStorage.getItem(CONFIG_KEY) || "null");
@@ -542,7 +541,6 @@ async function signUpOwner() {
   if (!state.supabase) throw new Error("La conexión con Supabase todavía no está lista.");
   const email = $("gateEmail").value.trim().toLowerCase();
   const password = $("gatePassword").value;
-  if (email !== OWNER_EMAIL) throw new Error("El registro está reservado al correo autorizado.");
   if (password.length < 12) throw new Error("Elegí una contraseña de al menos 12 caracteres.");
   const { data, error } = await state.supabase.auth.signUp({
     email,
