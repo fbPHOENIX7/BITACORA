@@ -34,23 +34,23 @@ alter table public.entries enable row level security;
 
 drop policy if exists "Users can read their own entries" on public.entries;
 create policy "Users can read their own entries"
-  on public.entries for select
+  on public.entries for select to authenticated
   using (auth.uid() = user_id);
 
 drop policy if exists "Users can create their own entries" on public.entries;
 create policy "Users can create their own entries"
-  on public.entries for insert
+  on public.entries for insert to authenticated
   with check (auth.uid() = user_id);
 
 drop policy if exists "Users can update their own entries" on public.entries;
 create policy "Users can update their own entries"
-  on public.entries for update
+  on public.entries for update to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
 drop policy if exists "Users can delete their own entries" on public.entries;
 create policy "Users can delete their own entries"
-  on public.entries for delete
+  on public.entries for delete to authenticated
   using (auth.uid() = user_id);
 
 -- Bucket privado para evidencias. No se generan URLs públicas.
@@ -60,7 +60,7 @@ on conflict (id) do update set public = false, file_size_limit = 20971520;
 
 drop policy if exists "Users can read their own evidence" on storage.objects;
 create policy "Users can read their own evidence"
-  on storage.objects for select
+  on storage.objects for select to authenticated
   using (
     bucket_id = 'evidence'
     and (storage.foldername(name))[1] = auth.uid()::text
@@ -68,7 +68,7 @@ create policy "Users can read their own evidence"
 
 drop policy if exists "Users can upload their own evidence" on storage.objects;
 create policy "Users can upload their own evidence"
-  on storage.objects for insert
+  on storage.objects for insert to authenticated
   with check (
     bucket_id = 'evidence'
     and (storage.foldername(name))[1] = auth.uid()::text
@@ -76,7 +76,7 @@ create policy "Users can upload their own evidence"
 
 drop policy if exists "Users can update their own evidence" on storage.objects;
 create policy "Users can update their own evidence"
-  on storage.objects for update
+  on storage.objects for update to authenticated
   using (
     bucket_id = 'evidence'
     and (storage.foldername(name))[1] = auth.uid()::text
@@ -88,7 +88,7 @@ create policy "Users can update their own evidence"
 
 drop policy if exists "Users can delete their own evidence" on storage.objects;
 create policy "Users can delete their own evidence"
-  on storage.objects for delete
+  on storage.objects for delete to authenticated
   using (
     bucket_id = 'evidence'
     and (storage.foldername(name))[1] = auth.uid()::text
