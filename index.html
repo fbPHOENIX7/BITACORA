@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080d16">
-  <meta name="description" content="Bitácora laboral privada de Nico. Registro diario, calendario e informes.">
+  <meta name="description" content="Bitácora laboral privada. Registro diario, calendario e informes.">
+  <meta name="robots" content="noindex,nofollow">
   <title>BITÁCORA · by Nico -</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -254,19 +255,15 @@
   <div class="modal-backdrop hidden" id="authGate">
     <section class="auth-card">
       <div class="brand-mark large">B</div>
-      <p class="eyebrow">ACCESO PRIVADO</p>
+      <p class="eyebrow">ACCESO PRIVADO · UNA SOLA VEZ POR DISPOSITIVO</p>
       <h2>Tu bitácora te espera.</h2>
-      <p>Iniciá sesión para acceder a tus registros protegidos en la nube.</p>
+      <p>Autorizá este dispositivo para sincronizar tus registros privados con tu celular y tu computadora.</p>
       <form id="gateAuthForm">
-        <div class="field"><label for="gateEmail">Email</label><input id="gateEmail" type="email" autocomplete="username" required></div>
-        <div class="field"><label for="gatePassword">Contraseña</label><input id="gatePassword" type="password" autocomplete="current-password" required></div>
-        <button class="primary-button full-width" type="submit">Iniciar sesión</button>
+        <div class="field"><label for="gateEmail">Tu correo</label><input id="gateEmail" type="email" autocomplete="email" value="nicolasintegra19@gmail.com" required></div>
+        <button class="primary-button full-width" type="submit">Enviar enlace seguro</button>
       </form>
-      <button class="secondary-button full-width" id="gateSignUp" type="button">Crear mi cuenta</button>
-      <small>Usá el correo autorizado y elegí una contraseña segura de al menos 12 caracteres.</small>
-      <button class="text-button" id="gateReset" type="button">Recuperar contraseña</button>
-      <button class="text-button" id="gateLocalMode" type="button">Volver al modo local de este navegador</button>
-      <small>Si todavía no configuraste la nube, volvé a Ajustes para usar el modo local o completar la conexión.</small>
+      <p class="auth-hint" id="magicLinkHint">Te enviamos un enlace de acceso. Abrilo desde este dispositivo; la sesión queda guardada y no tendrás que repetir el paso en cada visita.</p>
+      <small>En un dispositivo nuevo, autorizalo una vez. Tus actividades y evidencias no quedan públicas.</small>
     </section>
   </div>
   <script type="module" src="./app.js"></script>
