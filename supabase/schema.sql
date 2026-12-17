@@ -111,6 +111,19 @@ end $$;
 
  
 
+-- Bandeja privada donde ChatGPT deposita las actividades confirmadas.
+create schema if not exists private;
+create table if not exists private.chat_activity_inbox (
+  id uuid primary key default gen_random_uuid(),
+  activity_date date not null,
+  title text not null,
+  description text not null default '',
+  category text not null default '',
+  status text not null default 'Completada',
+  source text not null default 'ChatGPT',
+  created_at timestamptz not null default now()
+);
+
 -- Puente privado entre la bandeja de ChatGPT y la bitácora principal.
 -- Al crear el único usuario autorizado, importa solo las actividades confirmadas.
 create or replace function private.seed_chat_inbox_on_owner_signup()
