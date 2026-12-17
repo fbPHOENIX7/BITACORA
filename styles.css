@@ -193,6 +193,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .report-kpi strong{display:block;font:500 19px var(--display)}
 .report-kpi span{display:block;margin-top:4px;color:var(--muted);font:8px var(--mono)}
 .report-section-title{margin:17px 0 7px;color:var(--cyan);font:9px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.trend-legend{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 10px;color:var(--muted);font:8px var(--mono)}
+.trend-legend span{display:inline-flex;align-items:center;gap:6px}
+.trend-legend i{display:inline-block;width:7px;height:7px;border-radius:2px}
+.activity-key{background:#80adff}.interruption-key{background:#ffd17e}
+.trend-list{display:grid;gap:6px;margin:0 0 15px}
+.trend-row{display:grid;grid-template-columns:65px minmax(0,1fr) 38px;gap:8px;align-items:center}
+.trend-label{color:var(--muted);font:8px var(--mono)}
+.trend-bars{display:grid;gap:3px}
+.trend-bar{display:block;width:var(--trend-width);height:5px;min-width:0;border-radius:99px}
+.trend-bar.activity{background:#80adff}.trend-bar.interruption{background:#ffd17e}
+.trend-row small{color:var(--muted);font:8px var(--mono);text-align:right}
+
 .report-entry{padding:10px 0;border-bottom:1px solid var(--line)}
 .report-entry strong{font-size:10px}
 .report-entry small{display:block;margin-top:4px;color:var(--muted);font:8px var(--mono)}
