@@ -1,0 +1,95 @@
+-- BITÁCORA · Esquema inicial para Supabase
+-- Ejecutar completo en Supabase > SQL Editor > New query.
+-- Los registros y archivos quedan separados por usuario y protegidos por RLS.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.entries (
+  id uuid primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date date not null,
+  type text not null check (type in ('actividad','objetivo','interrupcion','nota')),
+  title text not null check (char_length(title) between 1 and 140),
+  description text not null default '',
+  start_time text,
+  end_time text,
+  project text not null default '',
+  result text not null default '',
+  status text not null default 'en_curso' check (status in ('pendiente','en_curso','completada','bloqueada')),
+  priority text not null default 'media' check (priority in ('baja','media','alta','urgente')),
+  impact text,
+  next_step text not null default '',
+  link text not null default '',
+  attachments jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint entries_start_time_format check (start_time is null or start_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  constraint entries_end_time_format check (end_time is null or end_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+);
+
+create index if not exists entries_user_date_idx on public.entries (user_id, date desc);
+create index if not exists entries_user_project_idx on public.entries (user_id, project);
+
+alter table public.entries enable row level security;
+
+drop policy if exists "Users can read their own entries" on public.entries;
+create policy "Users can read their own entries"
+  on public.entries for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "Users can create their own entries" on public.entries;
+create policy "Users can create their own entries"
+  on public.entries for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can update their own entries" on public.entries;
+create policy "Users can update their own entries"
+  on public.entries for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can delete their own entries" on public.entries;
+create policy "Users can delete their own entries"
+  on public.entries for delete
+  using (auth.uid() = user_id);
+
+-- Bucket privado para evidencias. No se generan URLs públicas.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('evidence', 'evidence', false, 20971520)
+on conflict (id) do update set public = false, file_size_limit = 20971520;
+
+drop policy if exists "Users can read their own evidence" on storage.objects;
+create policy "Users can read their own evidence"
+  on storage.objects for select
+  using (
+    bucket_id = 'evidence'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Users can upload their own evidence" on storage.objects;
+create policy "Users can upload their own evidence"
+  on storage.objects for insert
+  with check (
+    bucket_id = 'evidence'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Users can update their own evidence" on storage.objects;
+create policy "Users can update their own evidence"
+  on storage.objects for update
+  using (
+    bucket_id = 'evidence'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'evidence'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Users can delete their own evidence" on storage.objects;
+create policy "Users can delete their own evidence"
+  on storage.objects for delete
+  using (
+    bucket_id = 'evidence'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
