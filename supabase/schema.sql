@@ -93,3 +93,18 @@ create policy "Users can delete their own evidence"
     bucket_id = 'evidence'
     and (storage.foldername(name))[1] = auth.uid()::text and (auth.jwt() ->> 'email') = 'nicolasintegra19@gmail.com'
   );
+
+
+-- Habilitar cambios de entries en Supabase Realtime para sincronizar dispositivos.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'entries'
+     ) then
+    execute 'alter publication supabase_realtime add table public.entries';
+  end if;
+end $$;
