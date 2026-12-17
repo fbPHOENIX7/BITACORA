@@ -39,7 +39,7 @@ En Supabase, configurá la URL del sitio en **Authentication → URL Configurati
 3. Seleccioná la rama `main` y la carpeta `/ (root)`, y guardá.
 4. GitHub Pages publica el sitio en `https://fbphoenix7.github.io/BITACORA/` y lo actualiza cuando se incorpora un commit a `main`.
 
-**Importante:** que el repositorio de GitHub sea privado no vuelve privado automáticamente al sitio publicado. El contenido de la aplicación puede ser accesible por URL; los datos laborales en la nube están protegidos por Supabase Auth y las políticas RLS del SQL. No cargues datos en modo local desde un dispositivo compartido.
+**Importante:** el repositorio y la interfaz publicada son públicos. Eso no publica tus registros: los datos laborales y las evidencias quedan en Supabase, protegidos por autenticación, RLS y un bucket privado. El enlace de la aplicación no debe confundirse con un enlace público a tus datos.
 
 ## Copias y uso con ChatGPT
 
