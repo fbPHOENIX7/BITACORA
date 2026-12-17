@@ -562,12 +562,12 @@ function mapImportedRecord(raw) {
     rawPriority.includes("baj") ? "baja" : "media";
   const rawDate = String(raw.date || raw.fecha || dateKey(new Date()));
   let date = rawDate;
-  if (/^\\d{2}\\/\\d{2}\\/\\d{4}$/.test(rawDate)) {
+  if (/^\d{2}\\/\d{2}\\/\d{4}$/.test(rawDate)) {
     const [day, month, year] = rawDate.split("/");
     date = `${year}-${month}-${day}`;
-  } else if (/^\\d{4}-\\d{2}-\\d{2}/.test(rawDate)) date = rawDate.slice(0, 10);
+  } else if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) date = rawDate.slice(0, 10);
   const timeRange = String(raw.horario || "");
-  const timeParts = timeRange.match(/([0-2]\\d:[0-5]\\d)/g) || [];
+  const timeParts = timeRange.match(/([0-2]\d:[0-5]\d)/g) || [];
   return {
     ...raw, id: raw.id || uid(), date, type,
     title: raw.title || raw.titulo || raw["título"] || "Registro sin título",
