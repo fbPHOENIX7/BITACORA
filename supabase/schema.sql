@@ -110,21 +110,18 @@ begin
 end $$;
 
  
+
 -- Puente privado entre la bandeja de ChatGPT y la bitácora principal.
--- Solo el usuario autorizado puede ejecutar la sincronización inicial.
-create or replace function public.sync_chat_activity_inbox()
-returns integer
+-- Al crear el único usuario autorizado, importa solo las actividades confirmadas.
+create or replace function private.seed_chat_inbox_on_owner_signup()
+returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  v_user_id uuid := auth.uid();
-  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
-  v_inserted integer := 0;
 begin
-  if v_user_id is null or v_email <> 'nicolasintegra19@gmail.com' then
-    raise exception 'Not authorized to sync this workspace';
+  if lower(coalesce(new.email, '')) <> 'nicolasintegra19@gmail.com' then
+    return new;
   end if;
 
   insert into public.entries (
@@ -133,7 +130,7 @@ begin
     attachments, created_at, updated_at
   )
   select
-    i.id, v_user_id, i.activity_date,
+    i.id, new.id, i.activity_date,
     case when lower(coalesce(i.status, '')) like '%pend%' then 'objetivo' else 'actividad' end,
     i.title, coalesce(i.description, ''), coalesce(i.category, ''),
     case when i.title = 'Reunión estratégica de redes sociales' then '10:30' else null end,
@@ -149,13 +146,17 @@ begin
   where i.source = 'ChatGPT - confirmado por usuario'
   on conflict (id) do nothing;
 
-  get diagnostics v_inserted = row_count;
-  return v_inserted;
+  return new;
 end;
 $$;
 
-revoke all on function public.sync_chat_activity_inbox() from public, anon;
-grant execute on function public.sync_chat_activity_inbox() to authenticated;
+revoke all on function private.seed_chat_inbox_on_owner_signup() from public, anon, authenticated;
+
+drop trigger if exists seed_chat_inbox_after_owner_signup on auth.users;
+create trigger seed_chat_inbox_after_owner_signup
+after insert on auth.users
+for each row
+execute function private.seed_chat_inbox_on_owner_signup();
 
 -- Cuando ChatGPT agrega una actividad confirmada, se refleja en entries.
 create or replace function private.mirror_chat_activity_to_entries()
