@@ -50,6 +50,26 @@ const minutesBetween = (start, end) => {
   if (minutes < 0) minutes += 1440;
   return Math.max(0, minutes);
 };
+function timeSlots(records) {
+  const slots = new Set();
+  for (const r of records) {
+    if (!r.date || !/^\d{2}:\d{2}$/.test(r.start_time || "") || !/^\d{2}:\d{2}$/.test(r.end_time || "")) continue;
+    const [h,m] = r.start_time.split(":").map(Number);
+    const [eh,em] = r.end_time.split(":").map(Number);
+    if (h>23 || eh>23 || m>59 || em>59) continue;
+    const start = Date.parse(r.date + "T00:00:00Z") / 60000 + h*60+m;
+    const duration = minutesBetween(r.start_time,r.end_time);
+    if (!Number.isFinite(start)) continue;
+    for(let i=0;i<duration;i++) slots.add(start+i);
+  }
+  return slots;
+}
+const uniqueMinutes = records => timeSlots(records).size;
+function effectiveMinutes(activities, interruptions) {
+  const work = timeSlots(activities);
+  for (const minute of timeSlots(interruptions)) work.delete(minute);
+  return work.size;
+}
 const durationLabel = (minutes) => {
   if (!minutes) return "0 min";
   const h = Math.floor(minutes / 60), m = minutes % 60;
@@ -299,12 +319,12 @@ function renderStats() {
   const completed = goals.filter((r) => r.status === "completada").length;
   const activities = records.filter((r) => r.type === "actividad");
   const interruptions = records.filter((r) => r.type === "interrupcion");
-  const workMinutes = activities.reduce((sum, r) => sum + minutesBetween(r.start_time, r.end_time), 0);
-  const interruptionMinutes = interruptions.reduce((sum, r) => sum + minutesBetween(r.start_time, r.end_time), 0);
+  const workMinutes = uniqueMinutes(activities);
+  const interruptionMinutes = uniqueMinutes(interruptions);
   $("statGoals").textContent = `${completed}/${goals.length}`;
   $("statActivities").textContent = activities.length;
-  $("statEffective").textContent = durationLabel(Math.max(0, workMinutes - interruptionMinutes)).replace(" min", "m");
-  $("statTotalTime").textContent = `${durationLabel(workMinutes)} de actividad registrada`;
+  $("statEffective").textContent = durationLabel(effectiveMinutes(activities, interruptions)).replace(" min", "m");
+  $("statTotalTime").textContent = `${durationLabel(workMinutes)} de actividad sin duplicar · referencia 8 h`;
   $("statInterruptions").textContent = interruptions.length;
   $("statInterruptTime").textContent = `${durationLabel(interruptionMinutes)} registrados`;
 }
@@ -379,7 +399,7 @@ function renderTimeChart() {
     { label: "Actividad", type: "actividad", color: "#80adff" },
     { label: "Interrupciones", type: "interrupcion", color: "#ffd17e" },
     { label: "Objetivos", type: "objetivo", color: "#8ce0b4" }
-  ].map((g) => ({ ...g, mins: records.filter((r) => r.type === g.type).reduce((s,r) => s + minutesBetween(r.start_time,r.end_time), 0) }));
+  ].map((g) => ({ ...g, mins: uniqueMinutes(records.filter((r) => r.type === g.type)) }));
   const max = Math.max(1, ...groups.map((g) => g.mins));
   if (groups.every((g) => !g.mins)) { $("timeChart").innerHTML = '<div class="chart-note">El gráfico se completa cuando cargues horarios de inicio y fin.</div>'; return; }
   $("timeChart").innerHTML = groups.map((g) => `<div class="chart-row"><span class="chart-label">${g.label}</span><div class="chart-track"><div class="chart-fill" style="--width:${g.mins / max * 100}%;--color:${g.color}"></div></div><span class="chart-value">${g.mins ? (g.mins / 60).toFixed(1).replace(".", ",") + "h" : "—"}</span></div>`).join("");
@@ -465,12 +485,12 @@ function buildReport() {
   const records = sortedRecords(state.records.filter((r) => r.date >= from && r.date <= to && r.type !== "nota"));
   const activities = records.filter((r) => r.type === "actividad"), goals = records.filter((r) => r.type === "objetivo");
   const interruptions = records.filter((r) => r.type === "interrupcion");
-  const workMins = activities.reduce((s,r) => s + minutesBetween(r.start_time,r.end_time), 0);
-  const interruptionMins = interruptions.reduce((s,r) => s + minutesBetween(r.start_time,r.end_time), 0);
+  const workMins = uniqueMinutes(activities);
+  const interruptionMins = uniqueMinutes(interruptions);
   const completed = goals.filter((r) => r.status === "completada").length;
   const days = new Set(records.map((r) => r.date)).size;
   const projects = {};
-  activities.forEach((r) => { const name = r.project || "Sin área asignada"; projects[name] = (projects[name] || 0) + minutesBetween(r.start_time,r.end_time); });
+  for (const name of new Set(activities.map(r => r.project || "Sin área asignada"))) projects[name] = uniqueMinutes(activities.filter(r => (r.project || "Sin área asignada") === name));
   const projectRows = Object.entries(projects).sort((a,b) => b[1] - a[1]).map(([name,mins]) => `<div class="report-entry"><strong>${escapeHTML(name)}</strong><small>${escapeHTML(durationLabel(mins))}</small></div>`).join("");
   const spanDays = Math.max(1, Math.round((parseDate(to) - parseDate(from)) / 86400000) + 1);
   const stepDays = spanDays <= 31 ? 1 : 7;
@@ -479,8 +499,8 @@ function buildReport() {
     const bucketEnd = addDays(cursor, stepDays - 1) > parseDate(to) ? parseDate(to) : addDays(cursor, stepDays - 1);
     const startKey = dateKey(cursor), endKey = dateKey(bucketEnd);
     const bucketRecords = records.filter((r) => r.date >= startKey && r.date <= endKey);
-    const activity = bucketRecords.filter((r) => r.type === "actividad").reduce((sum,r) => sum + minutesBetween(r.start_time,r.end_time), 0);
-    const interruptions = bucketRecords.filter((r) => r.type === "interrupcion").reduce((sum,r) => sum + minutesBetween(r.start_time,r.end_time), 0);
+    const activity = uniqueMinutes(bucketRecords.filter((r) => r.type === "actividad"));
+    const interruptions = uniqueMinutes(bucketRecords.filter((r) => r.type === "interrupcion"));
     trendBuckets.push({ label: stepDays === 1 ? formatShort(cursor) : `${formatShort(cursor)}–${formatShort(bucketEnd)}`, activity, interruptions });
   }
   const trendMax = Math.max(1, ...trendBuckets.flatMap((b) => [b.activity,b.interruptions]));
@@ -491,11 +511,11 @@ function buildReport() {
     <div class="report-kpis">
       <div class="report-kpi"><strong>${activities.length}</strong><span>ACTIVIDADES</span></div>
       <div class="report-kpi"><strong>${completed}/${goals.length}</strong><span>OBJETIVOS CUMPLIDOS</span></div>
-      <div class="report-kpi"><strong>${escapeHTML(durationLabel(Math.max(0,workMins-interruptionMins)))}</strong><span>TIEMPO EFECTIVO ESTIMADO</span></div>
+      <div class="report-kpi"><strong>${escapeHTML(durationLabel(effectiveMinutes(activities, interruptions)))}</strong><span>TIEMPO EFECTIVO ESTIMADO</span></div>
       <div class="report-kpi"><strong>${interruptions.length}</strong><span>INTERRUPCIONES</span></div>
     </div>
     <p><b>Días con actividad:</b> ${days} · <b>Tiempo de actividad registrado:</b> ${escapeHTML(durationLabel(workMins))} · <b>Tiempo de interrupciones:</b> ${escapeHTML(durationLabel(interruptionMins))}</p>
-    ${projectRows ? '<div class="report-section-title">Distribución por proyecto / área</div>' + projectRows : ""}
+    ${projectRows ? '<div class="report-section-title">Tiempo por proyecto / área (puede superponerse; no sumar)</div>' + projectRows : ""}
     ${trendHtml}
     <div class="report-section-title">Detalle de actividades y avances</div>
     ${records.length ? records.map((r) => `<article class="report-entry"><strong>${escapeHTML(r.title)}</strong><small>${escapeHTML(formatLong(parseDate(r.date)))} · ${escapeHTML(timeLabel(r))} · ${escapeHTML(TYPE_META[r.type]?.label || r.type)}${r.project ? " · " + escapeHTML(r.project) : ""} · ${escapeHTML(STATUS_LABELS[r.status] || "")}</small>
